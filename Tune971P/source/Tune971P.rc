@@ -1,0 +1,29 @@
+#include <windows.h>
+#include "resource.h"
+
+IDI_APP ICON "Tune971P.ico"
+1 RT_MANIFEST "Tune971P.manifest"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION 1,2,0,0
+PRODUCTVERSION 1,2,0,0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "FileDescription", "Tune 971P"
+            VALUE "FileVersion", "1.2.0.0"
+            VALUE "InternalName", "Tune971P"
+            VALUE "OriginalFilename", "Tune971P.exe"
+            VALUE "ProductName", "Tune 971P"
+            VALUE "ProductVersion", "1.2"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END
