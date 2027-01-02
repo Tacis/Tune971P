@@ -1,4 +1,4 @@
-Tune 971P 1.2
+Tune 971P 1.3
 =============
 
 Shows and changes the settings of the Samsung SyncMaster 971P on 64-bit Windows 11.
@@ -25,6 +25,17 @@ close the app. Windows 11 hides new icons behind the ^ arrow at the right end of
 taskbar. Drag the icon from there onto the taskbar to keep it in view.
 
 The monitor keeps the settings itself, also without the app and without power.
+
+
+LANGUAGE AND WINDOWS
+
+The app speaks Ukrainian when Windows does, otherwise English. The button at the bottom
+right switches to the other language, and the app remembers it.
+
+It does not start while Windows is set to rusian: display language, regional format or
+system locale. It closes when Windows is switched to rusian while it runs.
+
+On a Windows other than 64-bit Windows 11 it warns once that it was not tested there.
 
 
 THE SETTINGS
