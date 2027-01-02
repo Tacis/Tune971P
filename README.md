@@ -10,6 +10,7 @@ Shows and changes the settings of the Samsung SyncMaster 971P on 64-bit Windows 
 - With two monitors it controls the one that its window is on. Drag it to the other one to change that, or change both together.
 - An icon next to the clock. Right-click it to choose another MagicBright mode.
 - "Ask the monitor..." shows everything that the monitors tell about themselves.
+- In Ukrainian on a Ukrainian Windows, otherwise in English; a button switches the language. It does not start while Windows is set to rusian.
 
 ## Install
 
