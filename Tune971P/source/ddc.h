@@ -24,7 +24,3 @@ enum Answer { Answered, UnknownCode, NoAnswer };
 Answer ReadCode(HANDLE monitor, BYTE code, int &value, int &maximum, DWORD *error = NULL);
 bool   WriteCode(HANDLE monitor, BYTE code, int value);
 void   SaveSettings(HANDLE monitor);    // the monitor keeps its settings when it loses its power
-
-// Everything the monitor can tell about itself, as text. Takes half a minute; nothing is changed.
-// Stops early and returns what it has when *stop becomes true.
-std::string Interview(const Display &display, const volatile LONG *stop);

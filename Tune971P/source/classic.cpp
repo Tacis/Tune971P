@@ -15,6 +15,18 @@ static const WORD SliderMoved = 0x100;          // sent like BN_CLICKED
 const wchar_t WindowClass[] = L"Tune971PWindow";
 static const wchar_t ButtonClass[] = L"Tune971PButton", MenuClass[] = L"Tune971PMenu", SliderClass[] = L"Tune971PSlider";
 
+int DpiOf(HWND window)
+{
+    typedef UINT (WINAPI *Function)(HWND);
+    static const Function function = (Function)(void *)GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetDpiForWindow");
+    if (function)
+        return (int)function(window);
+    HDC dc = GetDC(NULL);                       // Windows 8.1 and older have only one for the whole desktop
+    int dpi = GetDeviceCaps(dc, LOGPIXELSX);
+    ReleaseDC(NULL, dc);
+    return dpi;
+}
+
 // ---------------------------------------------------------------------------------------------
 // Drawing
 
@@ -166,7 +178,7 @@ bool Window::Create(HWND owner, const wchar_t *title, int w, int h, bool minimiz
         return false;
     int square = 1;     // DWMWCP_DONOTROUND: no round corners from Windows 11
     DwmSetWindowAttribute(hwnd, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &square, sizeof(square));
-    SetDpi((int)GetDpiForWindow(hwnd));
+    SetDpi(DpiOf(hwnd));
     SIZE s = OuterSize(dpi);
     SetWindowPos(hwnd, NULL, 0, 0, s.cx, s.cy, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
     return true;
@@ -819,7 +831,7 @@ struct SliderState
 
 static int SliderDpi(HWND h)
 {
-    return (int)GetDpiForWindow(h);
+    return DpiOf(h);
 }
 
 // The middle of the thumb moves from left to right between these two places.
@@ -1125,7 +1137,7 @@ int ShowMenu(HWND owner, POINT at, const std::vector<MenuItem> &items, int width
         return 0;
     int square = 1;
     DwmSetWindowAttribute(h, 33, &square, sizeof(square));
-    s.dpi = (int)GetDpiForWindow(h);
+    s.dpi = DpiOf(h);
     s.px = (s.dpi + 24) / 96 < 1 ? 1 : (s.dpi + 24) / 96;
     BYTE quality = s.dpi <= 120 ? NONANTIALIASED_QUALITY : CLEARTYPE_QUALITY;
     s.font = CreateFontW(-MulDiv(8, s.dpi, 72), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, quality, 0, L"Tahoma");

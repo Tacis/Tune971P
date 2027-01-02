@@ -3,6 +3,8 @@
 #include "install.h"
 #include "monitor.h"
 #include "resource.h"
+#include "system.h"
+#include "text.h"
 #include "util.h"
 #include <shellapi.h>
 #include <windowsx.h>
@@ -15,27 +17,28 @@ static const wchar_t AppTitle[] = APP_TITLE;
 static const UINT WM_MONITORS = WM_APP + 1, WM_TRAY = WM_APP + 2;
 static UINT g_taskbarCreated, g_showMessage;
 
-enum { IdTogether = 102, IdStart, IdReset, IdAuto, IdAsk, IdAgain, IdOpen, IdClose,
+enum { IdTogether = 102, IdStart, IdReset, IdAuto, IdAsk, IdAgain, IdOpen, IdClose, IdLanguage,
        IdControl = 200,                 // + Control: sliders and lists
        IdMode = 300,                    // + number in Modes
        IdItem = 400 };                  // + value: items of the lists
-enum { TimerTray = 1 };
+enum { Timer = 1 };
 
 struct Choice
 {
     int value;
-    const wchar_t *text;
+    TextId text;
 };
 
 static const Choice Modes[] = {
-    { ModeText, L"Text" }, { ModeInternet, L"Internet" }, { ModeGame, L"Game" }, { ModeSport, L"Sport" },
-    { ModeMovie, L"Movie" }, { ModeDynamic, L"Dynamic" }, { ModeCustom, L"Custom" } };
-static const Choice MagicColors[] = { { 0, L"Off" }, { 2, L"Full" }, { 3, L"Intelligent" }, { 1, L"Demo, left half only" } };
-static const Choice Tones[] = { { 1, L"Warm" }, { 3, L"Normal" }, { 2, L"Cool" }, { 0, L"Custom" } };
-static const Choice Gammas[] = { { 0, L"Mode 1" }, { 1, L"Mode 2" }, { 2, L"Mode 3" } };
-static const Choice StandButtons[] = { { 0, L"MagicBright" }, { 1, L"MagicColor" }, { 2, L"Auto adjust" }, { 3, L"Input" },
-                                       { 4, L"Color tone" }, { 5, L"Fast response" } };
+    { ModeText, TextModeText }, { ModeInternet, TextModeInternet }, { ModeGame, TextModeGame }, { ModeSport, TextModeSport },
+    { ModeMovie, TextModeMovie }, { ModeDynamic, TextModeDynamic }, { ModeCustom, TextModeCustom } };
+static const Choice MagicColors[] = { { 0, TextMagicOff }, { 2, TextMagicFull }, { 3, TextMagicIntelligent }, { 1, TextMagicDemo } };
+static const Choice Tones[] = { { 1, TextToneWarm }, { 3, TextToneNormal }, { 2, TextToneCool }, { 0, TextToneCustom } };
+static const Choice Gammas[] = { { 0, TextGamma1 }, { 1, TextGamma2 }, { 2, TextGamma3 } };
+static const Choice StandButtons[] = { { 0, TextMagicBright }, { 1, TextMagicColor }, { 2, TextStandAuto }, { 3, TextStandInput },
+                                       { 4, TextTone }, { 5, TextStandFast } };
 static const int ModeCount = sizeof(Modes) / sizeof(Modes[0]);
+static const int ModeX[] = { 21, 83, 167, 239 }, ModeWidth[] = { 60, 82, 70, 60 };     // the four columns
 
 class MainWindow : public Window
 {
@@ -60,32 +63,34 @@ public:
         AddSliderFor(Brightness);
         AddSliderFor(Contrast);
         for (int i = 0; i < ModeCount; i++)
-            mode[i] = AddButton(IdMode + i, Modes[i].text, RadioButton, 0, 0, 70, 17);
+            mode[i] = AddButton(IdMode + i, L"", RadioButton, 0, 0, ModeWidth[i % 4], 17);
 
-        control[MagicColor] = AddButton(IdControl + MagicColor, L"", DropList, 0, 0, 153, 21);
-        control[Tone] = AddButton(IdControl + Tone, L"", DropList, 0, 0, 153, 21);
+        control[MagicColor] = AddButton(IdControl + MagicColor, L"", DropList, 0, 0, ListWidth, 21);
+        control[Tone] = AddButton(IdControl + Tone, L"", DropList, 0, 0, ListWidth, 21);
         AddSliderFor(Red);
         AddSliderFor(Green);
         AddSliderFor(Blue);
-        control[Gamma] = AddButton(IdControl + Gamma, L"", DropList, 0, 0, 153, 21);
+        control[Gamma] = AddButton(IdControl + Gamma, L"", DropList, 0, 0, ListWidth, 21);
         AddSliderFor(Sharpness);
-        control[FastResponse] = AddButton(IdControl + FastResponse, L"Fast response (RTA)", CheckBox, 0, 0, 200, 17);
-        control[StandButton] = AddButton(IdControl + StandButton, L"", DropList, 0, 0, 153, 21);
-        reset = AddButton(IdReset, L"Factory reset...", PushButton, 0, 0, 94, 23);
-        automatic = AddButton(IdAuto, L"Auto adjust", PushButton, 0, 0, 94, 23);
-        ask = AddButton(IdAsk, L"Ask the monitor...", PushButton, 0, 0, 100, 23);
+        control[FastResponse] = AddButton(IdControl + FastResponse, L"", CheckBox, 0, 0, 200, 17);
+        control[StandButton] = AddButton(IdControl + StandButton, L"", DropList, 0, 0, ListWidth, 21);
+        reset = AddButton(IdReset, L"", PushButton, 0, 0, 94, 23);
+        automatic = AddButton(IdAuto, L"", PushButton, 0, 0, 94, 23);
+        ask = AddButton(IdAsk, L"", PushButton, 0, 0, 100, 23);
         together = AddButton(IdTogether, L"", CheckBox, 0, 0, 290, 17);
-        start = AddButton(IdStart, L"Start with Windows, next to the clock", CheckBox, 0, 0, 290, 17);
-        again = AddButton(IdAgain, L"Look again", PushButton, 0, 0, 84, 23);
+        start = AddButton(IdStart, L"", CheckBox, 0, 0, 220, 17);
+        language = AddButton(IdLanguage, L"", PushButton, 0, 0, 76, 23);
+        again = AddButton(IdAgain, L"", PushButton, 0, 0, 100, 23);
         SetChecked(start, AutostartOn());
         SetChecked(together, g_config.together);
 
         MakeIcons();
         data = monitors.Data();
+        NameButtons();
         Arrange();
         PlaceOnScreen();
         UpdateTray();
-        SetTimer(hwnd, TimerTray, 2000, NULL);
+        SetTimer(hwnd, Timer, 2000, NULL);
         if (!monitors.Start(hwnd, WM_MONITORS))
             return false;
         if (!hidden)
@@ -94,7 +99,7 @@ public:
     }
 
 protected:
-    enum { Width = 320 };
+    enum { Width = 320, ListX = 131, ListWidth = 169 };
 
     // --- looks --------------------------------------------------------------------------------
 
@@ -126,7 +131,22 @@ protected:
         return bits;
     }
 
-    std::wstring AllName() const { return data.monitors.size() == 2 ? L"Both monitors" : L"All monitors"; }
+    std::wstring NameOf(const MonitorData &d) const { return Fmt(T(d.name), d.number); }
+    const wchar_t *AllName() const { return T(data.monitors.size() == 2 ? TextBothMonitors : TextAllMonitors); }
+
+    // The texts that do not depend on the monitor
+    void NameButtons()
+    {
+        for (int i = 0; i < ModeCount; i++)
+            SetButtonText(mode[i], T(Modes[i].text));
+        SetButtonText(control[FastResponse], T(TextFastResponse));
+        SetButtonText(reset, T(TextReset));
+        SetButtonText(automatic, T(TextAutoAdjust));
+        SetButtonText(ask, T(TextAsk));
+        SetButtonText(start, T(TextStart));
+        SetButtonText(language, T(TextOtherLanguage));
+        SetButtonText(again, T(TextLookAgain));
+    }
 
     // Puts everything in its place. The window has two shapes: all settings, and only a message.
     void Arrange()
@@ -139,23 +159,23 @@ protected:
         Place(control[Brightness], 80, y, talking);
         Place(control[Contrast], 80, y + 27, talking);
         for (int i = 0; i < ModeCount; i++)
-            Place(mode[i], 21 + i % 4 * 72, y + 74 + i / 4 * 20, talking && ModeOffered(i));
-        Place(again, Width - 94, y + 58, !talking && !data.looking);
+            Place(mode[i], ModeX[i % 4], y + 74 + i / 4 * 20, talking && ModeOffered(i));
+        Place(again, Width - 110, y + 64, !talking && !data.looking);
         if (talking)
             y += 126;
         else
-            y += 58;
+            y += 64;
 
         yMore = y;
-        Place(control[Tone], 124, y + 18, talking);
+        Place(control[Tone], ListX, y + 18, talking);
         Place(control[Red], 88, y + 44, talking);
         Place(control[Green], 88, y + 69, talking);
         Place(control[Blue], 88, y + 94, talking);
-        Place(control[MagicColor], 124, y + 121, talking);
+        Place(control[MagicColor], ListX, y + 121, talking);
         y += 158;
         Place(control[Sharpness], 88, y + 16, talking);
-        Place(control[Gamma], 124, y + 43, talking);
-        Place(control[StandButton], 124, y + 69, talking);
+        Place(control[Gamma], ListX, y + 43, talking);
+        Place(control[StandButton], ListX, y + 69, talking);
         Place(control[FastResponse], 21, y + 97, talking && d->setting[FastResponse].known);
         yBelow = y;
         y += talking && !d->setting[FastResponse].known ? 104 : 126;
@@ -163,13 +183,17 @@ protected:
         Place(ask, 110, y, talking);
         Place(automatic, Width - 104, y, talking && d->analog);
         Place(together, 11, y + 31, talking && several);
-        SetButtonText(together, data.monitors.size() == 2 ? L"Change both monitors together" : L"Change all 971P monitors together");
+        SetButtonText(together, T(data.monitors.size() == 2 ? TextTogether : TextAllTogether));
         if (several)
             y += 20;
         Place(start, 11, y + 31, talking);
-        y += 54;
+        if (talking)
+            Place(language, Width - 86, y + 28, true);
+        else
+            Place(language, 10, yMain + 64, !data.looking);
+        y += 56;
         if (!talking)
-            y = yMore + (data.looking ? 0 : 31);        // room for "Look again"
+            y = yMore + (data.looking ? 0 : 31);        // room for the two buttons
         yStatus = y;
         Resize(Width, yStatus + 22);
         if (!moving)
@@ -188,21 +212,22 @@ protected:
         const UINT left = DT_LEFT | DT_VCENTER | DT_SINGLELINE;
         const MonitorData *d = Shown();
         if (d && d->answering) {
-            Label(dc, Brightness, L"Brightness", 12, yMain);
-            Label(dc, Contrast, L"Contrast", 12, yMain + 27);
-            GroupBox(dc, R(10, yMain + 56, Width - 20, 62), L"MagicBright", font, Px());
+            const int listLabel = ListX - 21;
+            Label(dc, Brightness, T(TextBrightness), 12, yMain);
+            Label(dc, Contrast, T(TextContrast), 12, yMain + 27);
+            GroupBox(dc, R(10, yMain + 56, Width - 20, 62), T(TextMagicBright), font, Px());
             int y = yMore;
-            GroupBox(dc, R(10, y, Width - 20, 150), L"Color", font, Px());
-            Text(dc, R(21, y + 18, 100, 21), L"Color tone", font, Black, left);
-            Label(dc, Red, L"Red", 21, y + 44);
-            Label(dc, Green, L"Green", 21, y + 69);
-            Label(dc, Blue, L"Blue", 21, y + 94);
-            Text(dc, R(21, y + 121, 100, 21), L"MagicColor", font, Black, left);
+            GroupBox(dc, R(10, y, Width - 20, 150), T(TextColor), font, Px());
+            Text(dc, R(21, y + 18, listLabel, 21), T(TextTone), font, Black, left);
+            Label(dc, Red, T(TextRed), 21, y + 44);
+            Label(dc, Green, T(TextGreen), 21, y + 69);
+            Label(dc, Blue, T(TextBlue), 21, y + 94);
+            Text(dc, R(21, y + 121, listLabel, 21), T(TextMagicColor), font, Black, left);
             y = yBelow;
-            GroupBox(dc, R(10, y, Width - 20, d->setting[FastResponse].known ? 118 : 96), L"Other", font, Px());
-            Label(dc, Sharpness, L"Sharpness", 21, y + 16);
-            Text(dc, R(21, y + 43, 100, 21), L"Gamma", font, Black, left);
-            Text(dc, R(21, y + 69, 100, 21), L"Button on the stand", font, Black, left);
+            GroupBox(dc, R(10, y, Width - 20, d->setting[FastResponse].known ? 118 : 96), T(TextOther), font, Px());
+            Label(dc, Sharpness, T(TextSharpness), 21, y + 16);
+            Text(dc, R(21, y + 43, listLabel, 21), T(TextGamma), font, Black, left);
+            Text(dc, R(21, y + 69, listLabel, 21), T(TextStandButton), font, Black, left);
         } else {
             std::wstring title, text;
             Explain(d, title, text);
@@ -210,10 +235,10 @@ protected:
             Text(dc, R(12, yMain + 18, Width - 24, 42), text, font, Black, DT_LEFT | DT_WORDBREAK);
         }
 
-        SunkenThin(dc, R(2, yStatus, 192, 20), Px());
-        SunkenThin(dc, R(196, yStatus, Width - 198, 20), Px());
-        Text(dc, R(8, yStatus, 184, 20), Who(), font, Black, left | DT_END_ELLIPSIS);
-        Text(dc, R(202, yStatus, Width - 208, 20), What(), font, Black, left | DT_END_ELLIPSIS);
+        SunkenThin(dc, R(2, yStatus, 166, 20), Px());
+        SunkenThin(dc, R(170, yStatus, Width - 172, 20), Px());
+        Text(dc, R(8, yStatus, 158, 20), Who(), font, Black, left | DT_END_ELLIPSIS);
+        Text(dc, R(176, yStatus, Width - 182, 20), What(), font, Black, left | DT_END_ELLIPSIS);
     }
 
     void Label(HDC dc, Control c, const wchar_t *name, int x, int y)
@@ -227,17 +252,17 @@ protected:
     void Explain(const MonitorData *d, std::wstring &title, std::wstring &text) const
     {
         if (data.looking) {
-            title = L"Looking for the 971P...";
-            text = data.attempt ? Fmt(L"No answer yet. Trying again, %d of %d.", data.attempt, Attempts) : L"One moment, please.";
+            title = T(TextLooking);
+            text = data.attempt ? Fmt(T(TextTryingAgain), data.attempt, Attempts) : std::wstring(T(TextOneMoment));
         } else if (!d && !data.monitors.empty()) {
-            title = L"This monitor is not a 971P";
-            text = L"Move this window to a 971P. It then shows the settings of that monitor.";
+            title = T(TextNotA971P);
+            text = T(TextMoveWindow);
         } else if (!d) {
-            title = L"No 971P found";
-            text = L"Is it switched on and used by Windows? A monitor that is connected through a USB adapter cannot be reached.";
+            title = T(TextNotFound);
+            text = T(TextIsItOn);
         } else {
-            title = L"The 971P does not answer";
-            text = L"It may be switched off. Otherwise the cable adapter or the graphics driver does not let the commands through.";
+            title = T(TextSilent);
+            text = T(TextMaybeOff);
         }
     }
 
@@ -249,7 +274,7 @@ protected:
             return L"";
         if (data.monitors.size() > 1 && g_config.together)
             return AllName();
-        return (data.monitors.size() > 1 ? d->name : std::wstring(L"SyncMaster 971P")) + (d->analog ? L", VGA" : L", DVI");
+        return (data.monitors.size() > 1 ? NameOf(*d) : std::wstring(L"SyncMaster 971P")) + (d->analog ? L", VGA" : L", DVI");
     }
 
     // Right part of the status bar
@@ -257,17 +282,17 @@ protected:
     {
         const MonitorData *d = Shown();
         if (data.interviewing)
-            return L"Asking, 30 seconds...";
+            return T(TextAsking);
         if (!d || !d->answering)
-            return data.looking || !d ? L"" : L"No answer";
+            return data.looking || !d ? L"" : T(TextNoAnswer);
         if (data.refused >= 0) {
             if (data.refused != MagicColor && d->setting[MagicColor].known && d->setting[MagicColor].value)
-                return L"MagicColor locks it";
+                return T(TextMagicLocks);
             if (d->setting[Mode].value == ModeDynamic)
-                return L"Dynamic locks it";
-            return L"Not accepted";
+                return T(TextDynamicLocks);
+            return T(TextNotAccepted);
         }
-        return data.busy ? L"Working..." : data.saved ? L"Saved in the monitor" : L"Ready";
+        return T(data.busy ? TextWorking : data.saved ? TextSaved : TextReady);
     }
 
     // --- new values ---------------------------------------------------------------------------
@@ -276,7 +301,7 @@ protected:
     {
         for (int i = 0; i < count; i++)
             if (list[i].value == value)
-                return list[i].text;
+                return T(list[i].text);
         return L"";
     }
 
@@ -354,7 +379,7 @@ protected:
         const MonitorData *d = Shown();
         std::vector<MenuItem> items;
         for (int i = 0; i < count; i++) {
-            MenuItem item = { IdItem + list[i].value, list[i].text, true, false, d->setting[c].value == list[i].value };
+            MenuItem item = { IdItem + list[i].value, T(list[i].text), true, false, d->setting[c].value == list[i].value };
             if (c != StandButton || list[i].value != 5 || d->Second())  // the first revision has no fast response to switch
                 items.push_back(item);
         }
@@ -388,8 +413,8 @@ protected:
             Change(FastResponse, Checked(control[FastResponse]) ? 1 : 0);
             break;
         case IdReset:
-            if (ShowBox(hwnd, L"Factory reset", (several ? AllName() + L" go" : std::wstring(L"This monitor goes")) + L" back to the "
-                        L"settings from the factory. Your colors and your Custom mode are lost.", QuestionIcon, L"Reset", L"Cancel", 2) == 1) {
+            if (ShowBox(hwnd, T(TextResetTitle), T(!several ? TextResetThis : data.monitors.size() == 2 ? TextResetBoth : TextResetAll),
+                        QuestionIcon, T(TextResetButton), T(TextCancel), 2) == 1) {
                 monitors.Reset(Targets());
                 NewData();
             }
@@ -415,8 +440,14 @@ protected:
         case IdStart:
             if (!SetAutostart(Checked(start))) {
                 SetChecked(start, AutostartOn());
-                ShowBox(hwnd, AppTitle, L"Windows did not accept the start-up entry.", WarningIcon, L"OK");
+                ShowBox(hwnd, AppTitle, T(TextStartFailed), WarningIcon, T(TextOk));
             }
+            break;
+        case IdLanguage:
+            SwitchLanguage();
+            NameButtons();
+            Arrange();
+            ShowValues();
             break;
         }
     }
@@ -442,7 +473,7 @@ protected:
                 if (l)
                     ShellExecuteW(hwnd, L"open", L"notepad.exe", (L"\"" + ReportPath() + L"\"").c_str(), NULL, SW_SHOWNORMAL);
                 else
-                    ShowBox(hwnd, AppTitle, L"The answers could not be saved.", WarningIcon, L"OK");
+                    ShowBox(hwnd, AppTitle, T(TextAnswersNotSaved), WarningIcon, T(TextOk));
             }
             return true;
 
@@ -490,7 +521,11 @@ protected:
             return false;
 
         case WM_TIMER:
-            if (w == TimerTray && !trayAdded)
+            if (w != Timer || quitting)
+                return true;
+            if (RussianWindows())                   // somebody has switched it while the app runs: it leaves without a word
+                Quit();
+            else if (!trayAdded)
                 UpdateTray();
             return true;
 
@@ -548,7 +583,7 @@ private:
 
     void MakeIcons()
     {
-        int size = GetSystemMetricsForDpi(SM_CXSMICON, GetDpiForSystem());
+        int size = GetSystemMetrics(SM_CXSMICON);
         trayIcon = (HICON)LoadImageW(GetModuleHandleW(NULL), MAKEINTRESOURCEW(IDI_APP), IMAGE_ICON, size, size, 0);
     }
 
@@ -585,18 +620,18 @@ private:
         std::vector<MenuItem> items;
         if (d && d->answering && d->setting[Mode].known) {
             if (data.monitors.size() > 1) {
-                MenuItem name = { -1, g_config.together ? AllName() : d->name, false, false, false };
+                MenuItem name = { -1, g_config.together ? std::wstring(AllName()) : NameOf(*d), false, false, false };
                 items.push_back(name);
             }
             for (int i = 0; i < ModeCount; i++) {
-                MenuItem item = { IdMode + i, Modes[i].text, true, false, d->setting[Mode].value == Modes[i].value };
+                MenuItem item = { IdMode + i, T(Modes[i].text), true, false, d->setting[Mode].value == Modes[i].value };
                 if (ModeOffered(i))
                     items.push_back(item);
             }
             MenuItem line = { 0, L"", false, false, false };
             items.push_back(line);
         }
-        MenuItem open = { IdOpen, L"Open", true, true, false }, close = { IdClose, L"Close", true, false, false };
+        MenuItem open = { IdOpen, T(TextOpen), true, true, false }, close = { IdClose, T(TextClose), true, false, false };
         items.push_back(open);
         items.push_back(close);
         int id = ShowMenu(hwnd, p, items);
@@ -680,8 +715,8 @@ private:
             NOTIFYICONDATAW n = TrayData();
             n.uFlags = NIF_INFO | NIF_SHOWTIP;
             n.dwInfoFlags = NIIF_INFO;
-            lstrcpynW(n.szInfoTitle, L"Still running here", 64);
-            lstrcpynW(n.szInfo, L"Click the icon to open the window. Right-click it to change the mode or to close the app.", 256);
+            lstrcpynW(n.szInfoTitle, T(TextHintTitle), 64);
+            lstrcpynW(n.szInfo, T(TextHint), 256);
             Shell_NotifyIconW(NIM_MODIFY, &n);
         }
         SaveConfig();
@@ -707,7 +742,7 @@ private:
     Snapshot data;
     int here;                                       // number of the monitor that the window is on, or -1
     bool moving, moved;                             // the user is dragging the window; it came to another monitor
-    HWND control[ControlCount], mode[ModeCount], reset, automatic, ask, together, start, again;
+    HWND control[ControlCount], mode[ModeCount], reset, automatic, ask, together, start, language, again;
     int yMain, yMore, yBelow, yStatus;              // where the parts of the window begin
     bool trayAdded, quitting, asked;
     HICON trayIcon, titleIcon;
@@ -719,14 +754,29 @@ private:
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR commandLine, int)
 {
+    LoadConfig();
+    ChooseLanguage();
     if (wcsstr(commandLine, L"/install"))
         return (int)InstallNow();               // started by InstallAndRestart with administrator rights
     Setup(instance);
+    const bool tray = wcsstr(commandLine, L"/tray") != NULL;    // Windows starts the app: nobody waits for a message or a question
+    if (RussianWindows()) {
+        if (!tray)
+            ShowRussianMessage();
+        return 0;
+    }
+    std::wstring arguments = commandLine;
+    bool accepted = arguments.find(L"/accepted") != std::wstring::npos;     // answered before the installation
+    if (!tray && !accepted && !g_config.untestedWindows && !TestedWindows()) {
+        if (!AcceptUntestedWindows())
+            return 0;
+        accepted = true;
+        arguments += L" /accepted";
+    }
     bool installed = IsInstalled();
 #ifndef _DEBUG                                  // a debug build runs where Visual Studio has put it
-    // Not when Windows starts the app (/tray): nobody waits for a question then
-    if (!installed && !wcsstr(commandLine, L"/tray")) {
-        if (InstallAndRestart(commandLine))
+    if (!installed && !tray) {
+        if (InstallAndRestart(arguments.c_str()))
             return 0;
         CloseRunningCopies();                   // this one runs now, not the version that was running
     }
@@ -742,13 +792,17 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR commandLine, int)
     }
     g_taskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
 
-    LoadConfig();
+    LoadConfig();                               // again: a copy that was closed above has just saved its settings
+    if (accepted && !g_config.untestedWindows) {
+        g_config.untestedWindows = true;        // so it is asked only once
+        SaveConfig();
+    }
     if (installed)                              // a copy that only runs from somewhere must not take the entry over
         UpdateAutostart();
     int code = 0;
     {
         MainWindow window;
-        if (!window.Open(wcsstr(commandLine, L"/tray") != NULL))
+        if (!window.Open(tray))
             return 1;
         MSG msg;
         while (GetMessageW(&msg, NULL, 0, 0) > 0) {

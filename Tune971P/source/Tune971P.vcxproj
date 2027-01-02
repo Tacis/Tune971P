@@ -47,6 +47,8 @@
       <SDLCheck>false</SDLCheck>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp14</LanguageStandard>
+      <!-- the texts in the source are UTF-8 -->
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
       <PreprocessorDefinitions>WINVER=0x0A00;_WIN32_WINNT=0x0A00;NOMINMAX;_CRT_SECURE_NO_WARNINGS;_WINDOWS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
     <Link>
@@ -81,6 +83,9 @@
     <ClCompile Include="install.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="monitor.cpp" />
+    <ClCompile Include="report.cpp" />
+    <ClCompile Include="system.cpp" />
+    <ClCompile Include="text.cpp" />
     <ClCompile Include="util.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -88,7 +93,10 @@
     <ClInclude Include="ddc.h" />
     <ClInclude Include="install.h" />
     <ClInclude Include="monitor.h" />
+    <ClInclude Include="report.h" />
     <ClInclude Include="resource.h" />
+    <ClInclude Include="system.h" />
+    <ClInclude Include="text.h" />
     <ClInclude Include="util.h" />
   </ItemGroup>
   <ItemGroup>

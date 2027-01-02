@@ -1,5 +1,5 @@
 #include "monitor.h"
-#include "resource.h"
+#include "report.h"
 #include "util.h"
 #include <process.h>
 #include <algorithm>
@@ -214,10 +214,10 @@ static bool FurtherLeft(const Display &a, const Display &b)
 }
 
 // Two equal monitors are easier to tell apart by where they stand than by a number.
-static std::wstring PlaceName(const std::vector<Display> &d, size_t i)
+static TextId PlaceName(const std::vector<Display> &d, size_t i)
 {
     if (d.size() == 1)
-        return L"Monitor";
+        return TextMonitor;
     bool row = true, column = true;
     for (size_t k = 1; k < d.size(); k++) {
         row = row && d[k].place.left >= d[k - 1].place.right;
@@ -225,12 +225,12 @@ static std::wstring PlaceName(const std::vector<Display> &d, size_t i)
             && d[k].place.top != d[0].place.top;
     }
     if (row && d.size() == 2)
-        return i ? L"Right monitor" : L"Left monitor";
+        return i ? TextMonitorRight : TextMonitorLeft;
     if (row && d.size() == 3)
-        return i == 0 ? L"Left monitor" : i == 1 ? L"Middle monitor" : L"Right monitor";
+        return i == 0 ? TextMonitorLeft : i == 1 ? TextMonitorMiddle : TextMonitorRight;
     if (column && d.size() == 2)
-        return d[i].place.top < d[1 - i].place.top ? L"Upper monitor" : L"Lower monitor";
-    return Fmt(L"Monitor %d", (int)i + 1);
+        return d[i].place.top < d[1 - i].place.top ? TextMonitorUpper : TextMonitorLower;
+    return TextMonitorNumber;
 }
 
 void Monitors::Private::Look()
@@ -252,6 +252,7 @@ void Monitors::Private::Look()
         MonitorData d;
         d.key = displays[i].id + L"\\" + displays[i].instance;
         d.name = PlaceName(displays, i);
+        d.number = (int)i + 1;
         d.id = displays[i].id;
         d.analog = displays[i].Analog();
         d.place = displays[i].place;
@@ -328,11 +329,11 @@ void Monitors::Private::Read(int m, int c)
 void Monitors::Private::DoInterview()
 {
     std::vector<Display> all = FindDisplays();
-    std::string text = "Tune 971P " + Narrow(APP_VERSION) + ", what the monitors say\r\n\r\n";
+    std::wstring text = InterviewTitle();
     for (size_t i = 0; i < all.size() && !stop; i++)
-        text += ::Interview(all[i], &stop) + "\r\n";
+        text += ::Interview(all[i], &stop) + L"\r\n";
     if (all.empty())
-        text += "Windows reports no monitors.\r\n";
+        text += NoMonitors();
     CloseDisplays(all);
     bool ok = !stop && SaveReport(text);
     {

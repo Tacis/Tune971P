@@ -43,9 +43,14 @@ static std::wstring DataDir()
         if (!dir.empty() && dir[dir.size() - 1] != L'\\')
             dir += L'\\';
         dir += L"Tune971P";
-        CreateDirectoryW(dir.c_str(), NULL);
     }
     return dir;
+}
+
+static HANDLE CreateDataFile(const std::wstring &path)
+{
+    CreateDirectoryW(DataDir().c_str(), NULL);
+    return CreateFileW(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
 }
 
 std::wstring ReportPath()
@@ -53,15 +58,19 @@ std::wstring ReportPath()
     return DataDir() + L"\\Monitor report.txt";
 }
 
-bool SaveReport(const std::string &text)
+bool SaveReport(const std::wstring &text)
 {
-    HANDLE f = CreateFileW(ReportPath().c_str(), GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    std::string bytes = "\xEF\xBB\xBF";         // tells Notepad that it is UTF-8
+    int n = WideCharToMultiByte(CP_UTF8, 0, text.c_str(), (int)text.size(), NULL, 0, NULL, NULL);
+    bytes.resize(3 + n);
+    WideCharToMultiByte(CP_UTF8, 0, text.c_str(), (int)text.size(), &bytes[3], n, NULL, NULL);
+    HANDLE f = CreateDataFile(ReportPath());
     if (f == INVALID_HANDLE_VALUE)
         return false;
     DWORD written = 0;
-    BOOL ok = WriteFile(f, text.c_str(), (DWORD)text.size(), &written, NULL);
+    BOOL ok = WriteFile(f, bytes.c_str(), (DWORD)bytes.size(), &written, NULL);
     CloseHandle(f);
-    return ok && written == text.size();
+    return ok && written == bytes.size();
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -86,6 +95,8 @@ void LoadConfig()
     g_config.y = ReadNumber(L"Y", INT_MIN);
     g_config.together = ReadNumber(L"Together", 0) != 0;
     g_config.trayHintShown = ReadNumber(L"TrayHintShown", 0) != 0;
+    g_config.language = ReadNumber(L"Language", -1);
+    g_config.untestedWindows = ReadNumber(L"UntestedWindows", 0) != 0;
 }
 
 // Written as a new file that then replaces the old one, so it is never half a file.
@@ -93,10 +104,11 @@ void SaveConfig()
 {
     const Config &c = g_config;
     char text[200];
-    int n = snprintf(text, sizeof(text), "[Window]\r\nX=%d\r\nY=%d\r\nTogether=%d\r\nTrayHintShown=%d\r\n",
-                     c.x, c.y, c.together ? 1 : 0, c.trayHintShown ? 1 : 0);
+    int n = snprintf(text, sizeof(text), "[Window]\r\nX=%d\r\nY=%d\r\nTogether=%d\r\nTrayHintShown=%d\r\nLanguage=%d\r\n"
+                     "UntestedWindows=%d\r\n",
+                     c.x, c.y, c.together ? 1 : 0, c.trayHintShown ? 1 : 0, c.language, c.untestedWindows ? 1 : 0);
     std::wstring path = IniPath(), fresh = path + L".new";
-    HANDLE f = CreateFileW(fresh.c_str(), GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    HANDLE f = CreateDataFile(fresh);
     if (f == INVALID_HANDLE_VALUE)
         return;
     DWORD written = 0;

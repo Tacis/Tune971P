@@ -2,6 +2,7 @@
 // 60 ms and a reset two seconds. The window only looks at the copy that Data() returns.
 #pragma once
 #include "ddc.h"
+#include "text.h"
 #include <windows.h>
 #include <string>
 #include <vector>
@@ -21,7 +22,8 @@ struct Setting
 struct MonitorData
 {
     std::wstring key;                   // the same after a restart
-    std::wstring name;                  // "Left monitor"
+    TextId name;                        // "Left monitor", or "Monitor %d"
+    int number;
     std::wstring id;                    // "SAM0248"
     bool analog;                        // VGA; otherwise DVI
     RECT place;                         // on the desktop
@@ -61,7 +63,7 @@ public:
     void AutoAdjust(unsigned which);    // VGA only
     void Refresh();                     // read everything again; somebody may have used the button on the stand
     void LookAgain(int milliseconds);   // the displays have changed; wait until Windows has settled
-    void Interview();                   // see ddc.h; the text goes to ReportPath()
+    void Interview();                   // see report.h; the text goes to ReportPath()
 
 private:
     struct Private;

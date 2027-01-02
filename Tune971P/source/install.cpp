@@ -1,6 +1,7 @@
 #include "install.h"
 #include "classic.h"
 #include "resource.h"
+#include "text.h"
 #include "util.h"
 #include <shellapi.h>
 #include <shlobj.h>
@@ -151,7 +152,7 @@ static void AddToStartMenu(const std::wstring &target)
     IPersistFile *file = NULL;
     if (SUCCEEDED(CoCreateInstance(CLSID_ShellLink, NULL, CLSCTX_INPROC_SERVER, IID_IShellLinkW, (void **)&link))) {
         link->SetPath(target.c_str());
-        link->SetDescription(L"Shows and changes the settings of the Samsung 971P");
+        link->SetDescription(T(TextLink));
         if (SUCCEEDED(link->QueryInterface(IID_IPersistFile, (void **)&file))) {
             file->Save((std::wstring(folder) + L"\\" APP_TITLE L".lnk").c_str(), TRUE);
             file->Release();
@@ -243,7 +244,7 @@ static std::wstring ErrorText(DWORD error)
     std::wstring s = text;
     while (!s.empty() && s[s.size() - 1] <= L' ')
         s.erase(s.size() - 1);
-    return s.empty() ? Fmt(L"Error %lu.", error) : s;
+    return s.empty() ? Fmt(T(TextErrorNumber), error) : s;
 }
 
 static bool StartInstalled(const std::wstring &arguments)
@@ -273,7 +274,7 @@ static bool StartInstalled(const std::wstring &arguments)
     if (!ok)
         ok = CreateProcessW(exe.c_str(), &text[0], NULL, NULL, FALSE, 0, NULL, folder.c_str(), &s, &p);
     if (!ok) {
-        ShowBox(NULL, APP_TITLE, L"The installed app did not start. " + ErrorText(GetLastError()), WarningIcon, L"OK");
+        ShowBox(NULL, APP_TITLE, T(TextNotStarted) + ErrorText(GetLastError()), WarningIcon, T(TextOk));
         return false;
     }
     AllowSetForegroundWindow(p.dwProcessId);
@@ -287,15 +288,15 @@ bool InstallAndRestart(const wchar_t *arguments)
     std::wstring target = InstalledPath();
     int here = VersionOf(OwnPath()), there = VersionOf(target);
     if (!there || !SameContent(OwnPath(), target)) {
-        std::wstring question = !there ? std::wstring(L"Install " APP_TITLE L" " APP_VERSION L"?")
-            : there < here ? L"Version " + VersionText(there) + L" is installed. Replace it with the new version " APP_VERSION L"?"
-            : there > here ? L"The newer version " + VersionText(there) + L" is installed. Go back to version " APP_VERSION L"?"
-            : std::wstring(L"Another build of version " APP_VERSION L" is installed. Replace it with this one?");
-        question += there ? L"\n\nYour settings stay." : L"\n\nIt goes to " + InstallFolder() + L" and runs from there.";
+        std::wstring question = !there ? Fmt(T(TextInstall), APP_VERSION)
+            : there == here ? Fmt(T(TextOtherBuild), APP_VERSION)
+            : Fmt(T(there < here ? TextReplace : TextGoBack), VersionText(there).c_str(), APP_VERSION);
+        question += L"\n\n" + (there ? std::wstring(T(TextSettingsStay)) : Fmt(T(TextGoesTo), InstallFolder().c_str()));
         if (!IsAdministrator())
-            question += L" Windows will ask for administrator permission.";
-        question += L"\n\nClick Cancel to run the app without installing it.";
-        if (ShowBox(NULL, APP_TITLE, question, QuestionIcon, there ? L"Replace" : L"Install", L"Cancel", there > here ? 2 : 1) != 1)
+            question += T(TextPermission);
+        question += std::wstring(L"\n\n") + T(TextJustRun);
+        if (ShowBox(NULL, APP_TITLE, question, QuestionIcon, T(there ? TextReplaceButton : TextInstallButton), T(TextCancel),
+                    there > here ? 2 : 1) != 1)
             return false;
 
         DWORD error = 0;
@@ -309,7 +310,7 @@ bool InstallAndRestart(const wchar_t *arguments)
                 error = ERROR_ACCESS_DENIED;
         }
         if (error) {
-            ShowBox(NULL, APP_TITLE, L"The app was not installed. " + ErrorText(error), WarningIcon, L"OK");
+            ShowBox(NULL, APP_TITLE, T(TextNotInstalled) + ErrorText(error), WarningIcon, T(TextOk));
             return false;
         }
     }

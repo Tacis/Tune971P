@@ -28,6 +28,7 @@ enum BoxIcon { InfoIcon, WarningIcon, QuestionIcon };
 extern const wchar_t WindowClass[];
 
 void Setup(HINSTANCE instance);
+int  DpiOf(HWND window);                         // 96 = normal size
 
 // Drawing
 void Fill(HDC dc, int x, int y, int w, int h, COLORREF color);
